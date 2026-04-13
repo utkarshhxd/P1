@@ -1,0 +1,131 @@
+name: "Reusable AI Self-Healing Pipeline"
+
+on:
+  workflow_call:
+    inputs:
+      base-branch:
+        description: "Branch to open the auto-heal pull request against."
+        required: false
+        type: string
+        default: "main"
+      gemini-model:
+        description: "Comma-separated Gemini model fallback list."
+        required: false
+        type: string
+        default: "gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest"
+      node-version:
+        description: "Node.js version used to run the healer."
+        required: false
+        type: string
+        default: "20"
+    secrets:
+      GEMINI_API_KEY:
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  heal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Checkout Self-Healing Engine
+        uses: actions/checkout@v4
+        with:
+          repository: utkarshhxd/P1
+          ref: main
+          path: .self-heal-engine
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Prepare Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p .self-heal-runtime/scripts
+          cp -R .self-heal-engine/scripts/heal .self-heal-runtime/scripts/heal
+          cp .self-heal-engine/package.json .self-heal-runtime/package.json
+          cp .self-heal-engine/package-lock.json .self-heal-runtime/package-lock.json
+
+          npm ci --prefix .self-heal-runtime
+          echo "${GITHUB_WORKSPACE}/.self-heal-runtime/node_modules/.bin" >> "$GITHUB_PATH"
+
+          if [ -f .healignore ]; then
+            cp .healignore .healignore.self-heal-backup
+          fi
+
+          {
+            echo ".self-heal-engine/"
+            echo ".self-heal-runtime/"
+            echo ".git/"
+            echo "node_modules/"
+            echo "dist/"
+            echo "build/"
+            echo ".github/workflows/"
+            echo "package-lock.json"
+            echo ".healignore"
+            echo ".healignore.self-heal-backup"
+            echo ".heal_metrics/"
+            echo "pr_body.md"
+          } >> .healignore
+
+      - name: Run Self-Healing Loop
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.gemini-model }}
+          NODE_PATH: ${{ github.workspace }}/.self-heal-runtime/node_modules
+          HEALER_USE_LOCAL_BINS: "1"
+        run: node .self-heal-runtime/scripts/heal/index.js
+
+      - name: Check For Project Changes
+        id: changes
+        shell: bash
+        run: |
+          changes="$(git status --porcelain | grep -Ev '^.. \.self-heal-(engine|runtime)/|^.. \.healignore$|^.. \.healignore\.self-heal-backup$|^.. \.heal_metrics/' || true)"
+          if [ -n "$changes" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate PR Summary
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          NODE_PATH: ${{ github.workspace }}/.self-heal-runtime/node_modules
+        run: node .self-heal-runtime/scripts/heal/generate-pr-summary.js > pr_body.md
+        continue-on-error: true
+
+      - name: Restore Runtime Files
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rm -rf .self-heal-engine .self-heal-runtime .heal_metrics
+
+          if [ -f .healignore.self-heal-backup ]; then
+            mv .healignore.self-heal-backup .healignore
+          else
+            rm -f .healignore
+          fi
+
+      - name: Create Pull Request
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "fix: auto-resolved CI bugs"
+          title: "Auto-Heal: Bug Fixes Detected"
+          body-path: pr_body.md
+          branch: "auto-heal/patch-${{ github.run_id }}"
+          base: ${{ inputs.base-branch }}
+          delete-branch: true
