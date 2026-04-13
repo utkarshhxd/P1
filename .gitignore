@@ -1,5 +1,6 @@
 node_modules/
 .env
 .heal_metrics/
+pr_body.md
 dist/
 build/
