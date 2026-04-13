@@ -1,0 +1,52 @@
+name: "AI Self-Healing Pipeline"
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: self-healing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  heal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Self-Healing Loop
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest
+        run: npm run heal
+
+      - name: Generate PR Summary
+        run: node scripts/heal/generate-pr-summary.js > pr_body.md
+        continue-on-error: true
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "fix: auto-resolved CI bugs"
+          title: "Auto-Heal: Bug Fixes Detected"
+          body-path: pr_body.md
+          branch: "auto-heal/patch-stable"
+          base: "main"
+          delete-branch: true

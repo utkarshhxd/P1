@@ -1,0 +1,13 @@
+body {
+  background-color: #f4f4f4;
+}
+
+/* BUG 5: Missing semicolon */
+h1 {
+  color: blue;
+}
+
+/* BUG 6: Invalid property */
+.container {
+  colr: red;
+}
