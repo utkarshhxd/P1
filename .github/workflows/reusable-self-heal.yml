@@ -38,7 +38,7 @@ jobs:
       - name: Checkout Self-Healing Engine
         uses: actions/checkout@v4
         with:
-          repository: utkarshhxd/P1
+          repository: utkarshdotxd/Self-Healing-Static-Website-Pipeline
           ref: main
           path: .self-heal-engine
 

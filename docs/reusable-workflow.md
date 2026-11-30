@@ -1,6 +1,6 @@
 # Reusable Self-Healing Workflow
 
-Use this when you want another repository to use the self-healing engine from `utkarshhxd/P1` without copying the full `scripts/heal` folder.
+Use this when you want another repository to use the self-healing engine from `utkarshdotxd/Self-Healing-Static-Website-Pipeline` without copying the full `scripts/heal` folder.
 
 ## Target Repo Setup
 
@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   self-heal:
-    uses: utkarshhxd/P1/.github/workflows/reusable-self-heal.yml@main
+    uses: utkarshdotxd/Self-Healing-Static-Website-Pipeline/.github/workflows/reusable-self-heal.yml@main
     with:
       base-branch: main
     secrets:
@@ -56,7 +56,7 @@ and:
 
 ## How It Works
 
-The target repo calls the reusable workflow from `P1`.
+The target repo calls the reusable workflow from `Self-Healing-Static-Website-Pipeline`.
 
 The reusable workflow temporarily checks out the self-healing engine, runs it against the target repo, cleans up the temporary files, and opens a pull request only when project files were actually changed.
 
@@ -65,7 +65,7 @@ The reusable workflow temporarily checks out the self-healing engine, runs it ag
 ```yaml
 jobs:
   self-heal:
-    uses: utkarshhxd/P1/.github/workflows/reusable-self-heal.yml@main
+    uses: utkarshdotxd/Self-Healing-Static-Website-Pipeline/.github/workflows/reusable-self-heal.yml@main
     with:
       base-branch: main
       gemini-model: gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest
